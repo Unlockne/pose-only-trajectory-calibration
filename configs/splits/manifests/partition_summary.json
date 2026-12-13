@@ -1,0 +1,118 @@
+{
+ "protocol_id": "rcmg_final_redesign_v1",
+ "seed": 42,
+ "ordering": "sha256(protocol_id|seed|robot_id|trajectory_id) ascending",
+ "folds": {
+  "fold1_tartandrive": {
+   "target": "tartandrive",
+   "display": "TartanDrive",
+   "designation": "external_target",
+   "sources": [
+    "stanford",
+    "sacson",
+    "recon",
+    "scand"
+   ],
+   "source_trajectories": 28813,
+   "source_episodes": 86439,
+   "candidates_trajectories": 1500,
+   "candidates_episodes": 4500,
+   "excluded_dev_trajectories": 0,
+   "excluded_dev_episodes": 0,
+   "support_trajectories": 375,
+   "support_episodes": 1125,
+   "rcmg_support_trajectories": 75,
+   "rcmg_support_episodes": 225,
+   "test_trajectories": 1125,
+   "test_episodes": 3375
+  },
+  "fold2_scand": {
+   "target": "scand",
+   "display": "SCAND",
+   "designation": "loso_fold",
+   "sources": [
+    "stanford",
+    "sacson",
+    "recon"
+   ],
+   "source_trajectories": 24414,
+   "source_episodes": 73242,
+   "candidates_trajectories": 3970,
+   "candidates_episodes": 11910,
+   "excluded_dev_trajectories": 429,
+   "excluded_dev_episodes": 1287,
+   "support_trajectories": 992,
+   "support_episodes": 2976,
+   "rcmg_support_trajectories": 198,
+   "rcmg_support_episodes": 594,
+   "test_trajectories": 2978,
+   "test_episodes": 8934
+  },
+  "fold3_stanford": {
+   "target": "stanford",
+   "display": "GoStanford",
+   "designation": "loso_fold",
+   "sources": [
+    "scand",
+    "sacson",
+    "recon"
+   ],
+   "source_trajectories": 20535,
+   "source_episodes": 61605,
+   "candidates_trajectories": 7471,
+   "candidates_episodes": 22413,
+   "excluded_dev_trajectories": 807,
+   "excluded_dev_episodes": 2421,
+   "support_trajectories": 1867,
+   "support_episodes": 5601,
+   "rcmg_support_trajectories": 373,
+   "rcmg_support_episodes": 1119,
+   "test_trajectories": 5604,
+   "test_episodes": 16812
+  },
+  "fold4_recon": {
+   "target": "recon",
+   "display": "RECON",
+   "designation": "loso_fold",
+   "sources": [
+    "scand",
+    "stanford",
+    "sacson"
+   ],
+   "source_trajectories": 20357,
+   "source_episodes": 61071,
+   "candidates_trajectories": 7711,
+   "candidates_episodes": 23133,
+   "excluded_dev_trajectories": 745,
+   "excluded_dev_episodes": 2235,
+   "support_trajectories": 1927,
+   "support_episodes": 5781,
+   "rcmg_support_trajectories": 385,
+   "rcmg_support_episodes": 1155,
+   "test_trajectories": 5784,
+   "test_episodes": 17352
+  },
+  "fold5_sacson": {
+   "target": "sacson",
+   "display": "SACSoN",
+   "designation": "loso_fold",
+   "sources": [
+    "scand",
+    "stanford",
+    "recon"
+   ],
+   "source_trajectories": 21133,
+   "source_episodes": 63399,
+   "candidates_trajectories": 6861,
+   "candidates_episodes": 20583,
+   "excluded_dev_trajectories": 819,
+   "excluded_dev_episodes": 2457,
+   "support_trajectories": 1715,
+   "support_episodes": 5145,
+   "rcmg_support_trajectories": 343,
+   "rcmg_support_episodes": 1029,
+   "test_trajectories": 5146,
+   "test_episodes": 15438
+  }
+ }
+}

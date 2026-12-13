@@ -1,0 +1,91 @@
+% Standalone conceptual diagram for Robot-Anchor Factorization (Fig. 2)
+% Simplified conceptual-only view; shared backbone schematic moved to Appendix B.
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext}
+\usepackage[varvw]{newtxmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\definecolor{navy}{HTML}{1B4965}
+\definecolor{teal}{HTML}{0E7C7B}
+\definecolor{tealbg}{HTML}{E9F6F5}
+\definecolor{amber}{HTML}{B45309}
+\definecolor{amberbg}{HTML}{FEF5E7}
+\definecolor{coral}{HTML}{C05621}
+\definecolor{coralbg}{HTML}{FFF5F0}
+\definecolor{slate}{HTML}{334155}
+\definecolor{card}{HTML}{FFFFFF}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  box/.style={
+    rectangle, rounded corners=3.5pt, draw=#1, fill=card,
+    line width=0.8pt, align=center, inner sep=4.5pt, minimum height=9.5mm
+  },
+  inputbox/.style={
+    rectangle, rounded corners=3.5pt, draw=slate!70, fill=slate!5,
+    line width=0.75pt, align=center, inner sep=4.5pt, minimum height=9.5mm
+  },
+  ancbox/.style={
+    rectangle, rounded corners=3.5pt, draw=teal, fill=card,
+    line width=0.85pt, align=center, inner sep=4.5pt, minimum height=9.5mm
+  },
+  trainbox/.style={
+    rectangle, rounded corners=3.5pt, draw=amber, fill=amberbg,
+    line width=0.8pt, dashed, align=center, inner sep=4pt, minimum height=8.5mm
+  },
+  outbox/.style={
+    rectangle, rounded corners=4pt, draw=navy, fill=navy!8,
+    line width=0.95pt, align=center, inner sep=5pt, minimum height=10.5mm
+  },
+  arr/.style={->, line width=0.85pt, color=slate},
+  tarr/.style={->, line width=0.95pt, color=teal},
+  darr/.style={->, line width=0.85pt, dashed, color=amber},
+]
+
+% Top lane: Shared visual-language predictor
+\node[inputbox, minimum width=24mm] (in_vl) at (1.35, 2.55)
+  {\textbf{Start RGB} $I$\\[-1pt]\textbf{+ Instruction} $\ell$};
+\node[box=navy, minimum width=31mm, right=7.5mm of in_vl] (pred)
+  {\textbf{Shared Predictor} $f_\theta$\\[-1pt]{\scriptsize residual $\hat\delta_L$ + shape $\hat U, \hat T$}};
+
+% Bottom lane: Parameter-free pose-only extent prior
+\node[ancbox, fill=tealbg, minimum width=24mm] (pose) at (1.35, 0.95)
+  {\textbf{Pose Logs} $\mathcal{D}_r$\\[-1pt]{\scriptsize calibrated, unlabelled}};
+\node[ancbox, minimum width=31mm, right=7.5mm of pose] (anchor)
+  {\textbf{Extent Anchor} $\mu_r$\\[-1pt]{\scriptsize $\operatorname{median}_{\tau\in\mathcal{D}_r}\log_2 L(\tau)$}\\[-1pt]{\scriptsize $0$ params, $0$ target grads}};
+
+% Training-time centering branch
+\node[trainbox, minimum width=33mm, right=8.5mm of pred] (train_c)
+  {\textbf{Training (source robots)}\\[-1pt]{\scriptsize Center target: $\delta_L^\star = \log_2 L^\star - \mu_r$}\\[-1pt]{\scriptsize avoids visual scale shortcuts}};
+
+% Inference recombination branch
+\node[circle, draw=teal, fill=card, line width=1.0pt, inner sep=1.4pt, font=\normalsize\bfseries, text=teal, right=8.5mm of anchor] (plus) {$+$};
+\node[outbox, minimum width=31mm, right=6.0mm of plus] (out)
+  {\textbf{Inference (held-out robot)}\\[-1pt]{$\log_2 \hat L = \mu_r + \hat\delta_L$}\\[-1pt]{\scriptsize Anchor-only sets $\hat\delta_L = 0$}};
+
+% Post-hoc contrast callout
+\node[rectangle, rounded corners=3pt, draw=coral!70, fill=coralbg, line width=0.65pt,
+      align=left, inner sep=3.5pt, font=\scriptsize, text=slate, anchor=north west] (note)
+      at ($(pose.south west)+(0, -3.5mm)$)
+  {\textbf{\textcolor{coral}{Training-time vs.\ post-hoc:}} Shifting an unfactorized model ($\mu_r + \hat\delta_{\mathrm{none}}$) double-counts scale when a target visually resembles a differently scaled source robot.};
+
+\draw[arr] (in_vl) -- (pred);
+\draw[tarr] (pose) -- (anchor);
+\draw[darr] (pred.east) -- (train_c.west);
+\draw[darr] (anchor.north east) -- ++(2.5mm, 3.5mm) -| ($(train_c.south)+(-6mm,0)$);
+\draw[tarr] (anchor.east) -- node[below, font=\scriptsize, text=teal]{$\mu_r$} (plus.west);
+\draw[arr, color=navy] (pred.south east) -- ++(2.5mm, -3.5mm) -| node[pos=0.75, right, font=\scriptsize, text=navy]{$\hat\delta_L$} (plus.north);
+\draw[tarr] (plus.east) -- (out.west);
+
+\begin{scope}[on background layer]
+  \node[rectangle, rounded corners=5pt, draw=teal!40, fill=tealbg!30, line width=0.6pt,
+        inner sep=5pt, fit=(in_vl)(pose)(train_c)(out)(note)] {};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

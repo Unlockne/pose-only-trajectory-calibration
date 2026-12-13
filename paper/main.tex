@@ -1,0 +1,62 @@
+% ==============================================================================
+% Pose-Only Trajectory-Extent Calibration Across Ground Robots (Springer LNCS)
+% Build: pdflatex main.tex ; bibtex main ; pdflatex main.tex ; pdflatex main.tex
+% ==============================================================================
+
+\documentclass[runningheads]{llncs}
+
+% !TEX program = pdflatex
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{newtxtext}
+\usepackage[varvw]{newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{placeins}
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{2em}
+
+\usepackage{color}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+\begin{document}
+
+\title{Pose-Only Trajectory-Extent Calibration Across Ground Robots}
+\titlerunning{Pose-Only Trajectory-Extent Calibration Across Ground Robots}
+
+\author{Tan Loc Nguyen\inst{1} \and
+Ngoc Ton Nguyen\inst{1} \and
+Khanh Trinh Nguyen\inst{1}}
+
+\authorrunning{T. L. Nguyen et al.}
+
+\institute{Faculty of Computer Science and Engineering,\\
+Ho Chi Minh City University of Technology (HCMUT),\\
+Vietnam National University Ho Chi Minh City (VNU-HCM), Vietnam\\
+\email{\{loc.nguyen2311957,ton.nguyen1411030723,trinh.khanh\}@hcmut.edu.vn}}
+
+\maketitle
+
+\input{sections/00_abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experimental_setup}
+\input{sections/05_results}
+\input{sections/05b_discussion}
+\input{sections/06_limitations}
+\input{sections/07_conclusion}
+\input{sections/08_credits}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\appendix
+\renewcommand{\theHsection}{A\arabic{section}}
+\input{sections/09_appendix}
+
+\end{document}

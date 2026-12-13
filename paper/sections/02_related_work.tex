@@ -1,0 +1,129 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 2 Related Work
+% ==============================================================================
+
+% \section{Related Work}\label{sec:related}
+
+% \paragraph{Cross-embodiment scale handling and embodiment routing.}
+% Generalist navigation policies bridge heterogeneous ground platforms either by
+% explicit action normalisation or by embodiment-specific routing.
+% GNM~\cite{shah2023gnm} and ViNT~\cite{shah2023vint} normalise relative
+% waypoints by a robot-specific factor proportional to top speed and rely on a
+% robot-specific controller to unnormalise waypoints at deployment; GNM
+% additionally infers an implicit embodiment context from consecutive past
+% visual observations rather than hand-designed summaries.
+% NoMaD~\cite{sridhar2024nomad} builds on the ViNT architecture with binary goal
+% masking and action diffusion trained on multi-robot navigation data to unify
+% goal-seeking and exploration. In LCVN~\cite{dong2026lcvn,roboworld2026track1},
+% trajectories are standardized across robots by normalising per-frame
+% displacement by each dataset's average step size. Rather than normalising a
+% shared waypoint space, CrossFormer~\cite{doshi2024crossformer} inserts
+% action-type readout tokens routed to dedicated heads for each embodiment class,
+% and NavFoM~\cite{zhang2025navfom} embeds camera viewpoints and temporal context
+% through Temporal-Viewpoint Indicator (TVI) tokens inside a unified LLM
+% backbone. All of these approaches assume declared speed/step metadata or
+% multi-embodiment rig descriptors; we instead ask how far a single
+% parameter-free scalar from unlabelled target pose logs can calibrate metric
+% extent, and benchmark it directly against step-size metadata on the same
+% backbone.
+
+% \paragraph{Lightweight adaptation and shortcut avoidance.}
+% When target demonstrations are available, ViNT~\cite{shah2023vint} adapts via
+% supervised fine-tuning and meta-learning methods such as
+% CAVIA~\cite{zintgraf2019fast} adapt task-specific context parameters through
+% labelled gradient steps. Without target labels, prior-shift
+% adjustment~\cite{saerens2002adjusting} re-weights classifier outputs from
+% target marginals, and Significant-Subspace Alignment (SSA)~\cite{adachi2025ssa}
+% adapts regression features on unlabelled target inputs by aligning
+% output-significant feature subspaces at test time. In robot manipulation,
+% Track2Act~\cite{bharadhwaj2024track2act} decouples embodiment-agnostic
+% point-track prediction from depth-based rigid transforms and residual control.
+% Our study differs in two ways: calibration uses only target odometry with zero
+% gradient updates or feature alignment, and we subtract each source robot's
+% anchor from regression targets \emph{during training} to counter visual scale
+% shortcuts~\cite{geirhos2020shortcut,gulrajani2021domainbed} rather than
+% shifting outputs post hoc.
+
+% \paragraph{Stopping extent and evaluation alignment.}
+% Predicting when to stop is a persistent failure mode in vision-and-language
+% navigation~\cite{fried2018speaker,ma2019selfmonitoring,xiang2020l2stop}.
+% Multimodal forecasting mitigates mode averaging through winner-takes-all
+% heads~\cite{makansi2019overcoming} and categorical bin
+% regression~\cite{farebrother2024hlgauss}. Meanwhile, open-loop driving studies
+% caution that aggregate route scores can diverge from physical
+% accuracy~\cite{dauner2023parting,li2024egostatus}, and proper scoring theory
+% distinguishes calibrated estimation from asymmetric task
+% utility~\cite{gneiting2007strictly,scarf1958minmax}. We therefore train with
+% proper soft-bin cross-entropy under a locked median readout and pair symmetric
+% log-length error with LCVN's asymmetric official score.
+
+
+% ==============================================================================
+% 2 Related Work (v2.5)
+% ==============================================================================
+
+\section{Related Work}\label{sec:related}
+
+\paragraph{Cross-embodiment navigation and motion-scale handling.}
+Multi-robot navigation policies address embodiment variation through
+action-space normalization or tokenized architectural conditioning.
+GNM~\cite{shah2023gnm} and ViNT~\cite{shah2023vint} normalize relative
+waypoints by a factor proportional to each platform's top speed and rely
+on low-level controllers to unnormalize waypoints at deployment.
+NoMaD~\cite{sridhar2024nomad} builds on ViNT's visual encoder with goal
+masking and diffusion-based action generation to unify goal-directed
+navigation and undirected exploration. In
+LCVN~\cite{dong2026lcvn,roboworld2026track1}, per-frame displacements are
+standardized by each dataset's average step size. Other cross-embodiment
+policies accommodate heterogeneous action spaces or camera rigs at the
+token level: CrossFormer~\cite{doshi2024crossformer} inserts action-type
+readout tokens routed to dedicated action-space heads, whereas
+NavFoM~\cite{zhang2025navfom} encodes temporal and camera-viewpoint
+context via Temporal-Viewpoint Indicator (TVI) tokens. These designs
+rely on declared speed or step-size metadata, low-level unnormalization
+controllers, or multi-embodiment routing tokens, leaving open how much
+metric extent calibration can be achieved from a single pose-derived
+reference on an unseen platform. We study this question directly and
+compare pose-derived anchors against step-size metadata under a shared
+prediction backbone.
+
+\paragraph{Target-domain adaptation and scale shortcuts.}
+Adapting a pretrained model to a new deployment domain typically relies
+on labelled demonstrations or test-time feature updates. Downstream
+policy fine-tuning and gradient-based meta-learning methods such as
+CAVIA~\cite{zintgraf2019fast} update context or model parameters from
+task supervision, whereas test-time regression adaptation methods such
+as Significant-Subspace Alignment (SSA)~\cite{adachi2025ssa} align
+source and target features within output-relevant subspaces using
+unlabelled inputs. In robot manipulation,
+Track2Act~\cite{bharadhwaj2024track2act} decouples embodiment-agnostic
+point-track prediction from first-frame depth rigid-transform recovery,
+yet still learns a closed-loop residual policy from robot
+demonstrations. By contrast, our calibration uses unlabelled target
+odometry alone---without task annotations, feature alignment, or
+test-time gradient steps. Even without target parameter updates,
+however, work on shortcut learning and domain generalization
+\cite{geirhos2020shortcut,gulrajani2021domainbed} cautions that visual
+predictors trained across source domains can exploit appearance cues as
+proxies for physical motion scale, motivating our training-time
+source-anchor centering strategy.
+
+\paragraph{Stopping extent, distributional prediction, and evaluation.}
+In vision-and-language navigation, stopping has largely been framed as a
+discrete termination decision separate from directional movement
+\cite{fried2018speaker,ma2019selfmonitoring,xiang2020l2stop}, whereas
+continuous trajectory prediction requires estimating a path's metric
+extent across platforms. To avoid mode averaging over ambiguous
+futures, trajectory forecasting explores winner-takes-all objectives
+\cite{makansi2019overcoming}, while distributional regression methods
+such as HL-Gauss~\cite{farebrother2024hlgauss} replace scalar
+regression targets with soft categorical bin distributions. Meanwhile,
+open-loop driving studies caution that aggregate route scores can
+diverge from physical trajectory accuracy
+\cite{dauner2023parting,li2024egostatus}, echoing proper scoring
+theory's distinction between calibrated distribution estimation and
+asymmetric task utility~\cite{gneiting2007strictly}. Drawing on both
+perspectives, we predict discretized log-length distributions using
+soft-bin cross-entropy and a median readout, while evaluating symmetric
+metric extent error separately from LCVN's asymmetric route score.

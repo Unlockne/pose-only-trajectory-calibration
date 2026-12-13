@@ -1,0 +1,23 @@
+# outputs & build artifacts
+runs/
+runs_smoke/
+outputs/
+.test-tmp/
+*.npz
+*.pt
+*.log
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/figures/*.aux
+paper/figures/*.log
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# data (licensed, never committed)
+/data/

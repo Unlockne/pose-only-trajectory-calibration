@@ -1,0 +1,47 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 6 Discussion
+% ==============================================================================
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Joint platform--task extent prior vs.\ physical robot scale.}
+A central takeaway of this study is that a pose-only median length anchor
+$\mu_r$ acts as a \emph{joint platform-and-task extent prior}, not a pure
+estimator of physical robot scale. Because trajectory extent combines step
+displacement with segment horizon ($\log_2 L = \log_2(L/T)+\log_2 T$), $\mu_r$
+excels on platforms whose segment horizons diverge from training robots (such
+as TartanDrive) whenever calibration logs match the deployment task mix,
+whereas step-rate anchoring (\texttt{Meta anchor}) remains competitive on
+near-source horizons (SCAND, RECON). The trade-off is structural sensitivity
+to support-composition mismatch: if calibration logs over-represent straight
+corridors or short segments while deployment involves longer turns, $\mu_r$
+absorbs that horizon bias directly, whereas step-rate $\bar{s}_r$ stays
+largely invariant. In practice, practitioners should pair length-median anchors
+with support representativeness checks---or substitute step-rate calibration
+when calibration logs are compositionally skewed.
+
+\paragraph{Why learned visual-language residuals fail to add value.}
+The anchor-only finding does not mean that start images and instructions lack
+extent cues; rather, our residual diagnostics show a weak positive correlation
+that remains severely over-dispersed under unseen camera rigs and
+environments. Because common near-median trajectories dominate evaluation
+episodes while single-image open-loop stopping carries intrinsic ambiguity,
+uncalibrated residual variance hurts far more often than directional accuracy
+on short paths helps. Earlier exploratory probes on finer $8\times8$/$16\times16$
+patch pooling, unfreezing DINOv2-base, and DeepSets/FiLM support conditioning
+did not overcome this variance barrier (Appendix~\ref{app:neg}), suggesting that
+genuine within-robot extent transfer requires stronger metric geometric cues
+(such as calibrated depth) or OOD-calibrated residual shrinkage rather than
+finer 2D pooling or unfreezing the same encoder.
+
+\paragraph{Separating scale calibration from asymmetric task risk.}
+Our secondary evaluation finding highlights a concrete pitfall for navigation
+benchmarks: when a composite route score penalizes overshoot without
+penalizing undershoot, conservative negative bias appears artificially strong.
+Consistent with proper scoring and decision theory~\cite{gneiting2007strictly,scarf1958minmax},
+benchmarks should pair symmetric metric extent evaluation ($E_{\log}$) with
+route fidelity so scale accuracy is measured cleanly, allowing safety-critical
+deployments to introduce overshoot aversion deliberately---for instance by
+decoding a lower quantile rather than the median of the calibrated predictive
+distribution---rather than rewarding incidental underprediction bias.

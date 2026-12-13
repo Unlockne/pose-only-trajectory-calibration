@@ -1,0 +1,30 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% Credits (Springer LNCS >= v2.23 mandatory section)
+% ==============================================================================
+
+\begin{credits}
+\subsubsection{\ackname}
+Experiments were run on a shared workstation with two NVIDIA RTX~3090 GPUs. We
+thank the WorldNav challenge organisers and the LCVN authors for releasing the
+benchmark.
+
+\subsubsection{\discintname}
+The authors have no competing interests to declare that are relevant to the
+content of this article.
+
+\subsubsection{Use of AI tools.}
+We used Claude Code (Anthropic) and Antigravity (Google) to write, audit, and
+refactor experiment, verification, and reporting scripts, to monitor training
+runs, to verify numerical consistency against raw run artefacts and official
+score outputs, and to assist in drafting and editing the manuscript, and
+NotebookLM (Google) to organise literature notes. The evaluation protocol and
+manifest integrity checks were fixed prior to executing the $45$ training runs;
+all offline mechanism, residual, qualitative, support-sensitivity, and
+matched-$5\%$ metadata analyses were computed on CPU from saved prediction
+archives and cross-checked against \texttt{primary\_results.json} and
+\texttt{diagnostic\_results.json}. Every table and data figure is generated
+programmatically from archived artefacts, every cited method claim was checked
+against its original publication record, and the authors take full
+responsibility for all content.
+\end{credits}

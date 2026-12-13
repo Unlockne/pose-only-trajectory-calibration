@@ -1,0 +1,36 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% Abstract
+% ==============================================================================
+
+\begin{abstract}
+Predicting physical travel distance across heterogeneous ground robots is
+challenging when a shared visual navigation policy operates under wide
+cross-platform differences in per-step displacement. Existing cross-embodiment
+approaches typically rely on declared speed metadata, embodiment tokens, or
+labelled target demonstrations, leaving open how much metric extent transfer
+is achievable from calibrated, task-unlabelled target pose logs alone and how
+this benefit depends on calibration-set composition. We investigate this
+question via \textbf{Robot-Anchor Factorization (RAF)}, which decomposes
+predicted log-length into a median extent anchor from target pose logs and an
+instruction-conditioned residual learned with anchor-centered source training,
+requiring no target task labels or gradient updates. Across four
+leave-one-robot-out folds and one held-out target platform (TartanDrive) in the
+Language-Conditioned Visual Navigation (LCVN) benchmark ($61{,}731$ episodes
+per seed; $3.8\times$ median step-size span), experiments showed that
+calibrating RAF with $5\%$ target pose logs cut Macro-5 symmetric log-length
+error from $1.030$ (zero-data) to $0.627$ octaves ($-39.1\%$), outperforming
+post-hoc shifting ($0.712$) and step-size metadata ($0.670$ at $25\%$ support;
+$0.674$ at matched $5\%$). However, zeroing the learned residual
+(\textbf{Anchor-only}) further lowered Macro-5 error to $0.546$ octaves and
+outperformed RAF on every robot, while support-skew analyses showed degradation
+when calibration logs misrepresent deployment maneuvers or horizons; we also
+observed that LCVN's one-sided overshoot penalty can invert official score
+rankings relative to symmetric extent error. Together, these findings establish
+pose-only anchors as a strong yet composition-sensitive extent prior and
+motivate calibrated residual prediction alongside decoupled risk-aware decoding.
+\end{abstract}
+
+\keywords{Cross-embodiment navigation \and Pose-only calibration \and
+Trajectory extent prediction \and Robot-anchor factorization \and
+Vision-and-language navigation.}

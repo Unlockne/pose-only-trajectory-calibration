@@ -1,0 +1,70 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 4 Experimental Setup
+% ==============================================================================
+
+\section{Experimental Setup}\label{sec:setup}
+
+All runs follow a deterministic evaluation protocol across five benchmark
+splits (trajectory hashing, integrity checks, and compute details in
+Appendix~\ref{app:repro}).
+
+\paragraph{Platforms and folds.}
+We evaluate all five LCVN ground robots~\cite{dong2026lcvn}: GoStanford,
+SACSoN, RECON, and SCAND in \texttt{train}, plus TartanDrive in
+\texttt{val\_unseen} (\texttt{val\_seen} and the pose-free blind \texttt{test}
+split are unused; median steps $0.138$--$0.524$\,m; lengths $2.11$--$9.33$\,m;
+Fig.~\ref{fig:teaser}a). Each \texttt{train} robot acts once as the held-out
+platform in a leave-one-robot-out (LOSO) fold fitted on the other three,
+whereas TartanDrive is a \emph{held-out target platform (TartanDrive, LCVN
+\texttt{val\_unseen})} fitted on all four \texttt{train} robots (same
+benchmark, not an external dataset); excluding \texttt{dev\_core}/\texttt{dev\_tail}
+yields Table~\ref{tab:folds}.
+
+\input{tables/tab_folds}
+
+\paragraph{Support/test partitioning and comparison scope.}
+Within each held-out fold, candidates split by trajectory so all three
+instruction styles stay together: $25\%$ form the support pool and $75\%$ the
+evaluation set ($20{,}637$ trajectories; $61{,}731$ evaluated episodes per seed
+after removing $180$ with $L<0.10$\,m). No held-out trajectory enters training.
+At inference, \texttt{RAF} estimates $\mu_r$ from the first $5\%$ of candidates
+($\lfloor 0.05N\rfloor$), while \texttt{metadata} uses mean step size $\bar{s}_r$
+on the $25\%$ pool; swapping \texttt{metadata}'s anchor to RAF's $5\%$ yields
+an equal-budget \texttt{metadata@5\%} baseline at zero retraining cost. All six
+variants (Sec.~\ref{sec:method:factor}) share one backbone with zero target
+labels or updates, excluding external architectures and target fine-tuning.
+Because partitions overlap prior splits ($43.7\%$--$56.0\%$ Jaccard;
+Appendix~\ref{app:repro}), evaluation is \emph{re-partitioned}, not blind.
+
+\paragraph{Training budget.}
+All three trained arms (\texttt{none}, \texttt{RAF}, \texttt{metadata}) run in
+PyTorch $\mathrm{bf16}$ on RTX~3090 GPUs: $12$ epochs from scratch across five
+folds and seeds $\{0,1,2\}$ ($45$ runs; AdamW, weight decay $0.01$, grad clip
+$1.0$, batch $128$, constant LRs $5\times10^{-5}$ text / $10^{-3}$ heads, no
+augmentation, final-epoch readout without target checkpoint selection; full loss
+and runtime in Appendices~\ref{app:repro}--\ref{app:impl}). Reproducible code,
+split manifests, and analysis scripts are available at
+\url{https://github.com/Unlockne/pose-only-trajectory-calibration}.
+
+\paragraph{Metrics and statistical reporting.}
+We pair primary \emph{symmetric log-length error} over
+$\mathcal{E}=\{i: L_i \ge 0.10\,\text{m}\}$ with LCVN's secondary \emph{official
+score}~\cite{roboworld2026track1}:
+\begin{equation}\label{eq:elog}
+\begin{aligned}
+  \text{Primary ($\downarrow$):}\quad & E_{\log} = \frac{1}{|\mathcal{E}|}\sum_{i\in\mathcal{E}}\bigl|\log_2\hat L_i-\log_2 L_i\bigr|, \\
+  \text{Secondary ($\uparrow$):}\quad & \mathrm{Score} = 100\cdot\mathrm{FRF}\cdot\tfrac{1+\mathrm{HTF}}{2}\cdot\Bigl(0.70+0.10\,\mathrm{SR}+\tfrac{0.10}{1+\mathrm{ATE}}+\tfrac{0.10}{1+\mathrm{RPE}}\Bigr),
+\end{aligned}
+\end{equation}
+where $E_{\log}$ penalises $2\times$ overshoot and $0.5\times$ undershoot
+equally ($\pm 1$ octave), while $\mathrm{Score}$ combines Full-route fidelity
+($\mathrm{FRF}$), Heading/turn fidelity ($\mathrm{HTF}$), Success Rate
+($\mathrm{SR}$), Absolute Trajectory Error ($\mathrm{ATE}$), and Relative Pose
+Error ($\mathrm{RPE}$). Crucially, $\mathrm{FRF}$ pairs a hard-zero Fr\'echet
+cliff with a one-sided excess-travel multiplier $\min(1, L_i/\hat L_i) =
+\min(1, 2^{-e_i})$ for $e_i = \log_2(\hat L_i/L_i)$. Equal-weight Macro-5 is
+primary and episode-weighted Pooled is secondary; paired contrasts report
+two-level cluster bootstrap $95\%$ intervals ($2{,}000$ resamples, seed $2026$:
+seeds, then trajectories per fold). With three seeds and five robots, intervals
+are descriptive only (no $p$-values or significance claims).

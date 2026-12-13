@@ -1,0 +1,48 @@
+% Standalone TikZ diagram for Shared Predictor Backbone (Appendix B)
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext}
+\usepackage[varvw]{newtxmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+
+\definecolor{navy}{HTML}{1B4965}
+\definecolor{navybg}{HTML}{EEF5FA}
+\definecolor{navyborder}{HTML}{3B7EA1}
+\definecolor{slate}{HTML}{334155}
+\definecolor{muted}{HTML}{64748B}
+\definecolor{card}{HTML}{FFFFFF}
+
+\begin{document}
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Stealth,
+  box/.style={
+    rectangle, rounded corners=3.5pt, draw=#1, fill=card,
+    line width=0.8pt, align=center, inner sep=4.5pt, minimum height=9.5mm
+  },
+  arr/.style={->, line width=0.85pt, color=slate},
+]
+
+\node[box=navyborder, minimum width=25mm] (b_vis) at (0, 0)
+  {\textbf{DINOv2-Base}\\[-1pt]{\scriptsize frozen ($17{\times}768$)}};
+\node[box=navy, minimum width=28mm, right=6.5mm of b_vis] (b_fus)
+  {\textbf{DistilBERT Fusion}\\[-1pt]{\scriptsize fine-tuned ($66.36$\,M)}};
+\node[box=navy, minimum width=21mm, right=6.5mm of b_fus] (b_mlp)
+  {\textbf{Shared MLP}\\[-1pt]{\scriptsize $1024$ GELU}};
+\node[box=navyborder, minimum width=44mm, right=6.5mm of b_mlp, align=left, font=\scriptsize] (b_heads)
+  {\textbf{4 Factorized Heads} ($2.06$\,M):\\[-1pt]
+   $P(m)$ ($6$ man.), $P(j|m)$ ($2$ shapes $\hat U$)\\[-1pt]
+   $P(T)$ ($40$ steps), $P(\delta_L|m,j)$ ($49$ bins)};
+
+\draw[arr] (b_vis) -- (b_fus);
+\draw[arr] (b_fus) -- node[above, font=\scriptsize, text=muted]{$h$} (b_mlp);
+\draw[arr] (b_mlp) -- (b_heads);
+
+\begin{scope}[on background layer]
+  \node[rectangle, rounded corners=5pt, draw=navyborder!50, fill=navybg!65, line width=0.6pt,
+        inner sep=5pt, fit=(b_vis)(b_heads)] {};
+\end{scope}
+\end{tikzpicture}
+\end{document}

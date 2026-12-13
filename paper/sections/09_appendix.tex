@@ -1,0 +1,126 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% Appendices A-D
+% ==============================================================================
+
+\section{Protocol Reproducibility, Selection Rules, and Compute}\label{app:repro}
+
+\paragraph{Protocol and deterministic partitioning.}
+All $45$ primary runs follow a single deterministic split protocol
+($47/47$ pre-scoring integrity checks passed). Target candidates---all
+non-development trajectories in the four LOSO folds or all $1{,}500$
+\texttt{val\_unseen} trajectories for TartanDrive---are ordered by a keyed
+SHA-256 hash per \texttt{(robot, trajectory)} (seed $42$; exact split manifests
+and reproduction scripts are provided at
+\url{https://github.com/Unlockne/pose-only-trajectory-calibration})
+so all three instruction episodes stay together. The first $\lfloor 0.25N\rfloor$
+trajectories form the support pool, the first $\lfloor 0.05N\rfloor$ form RAF's
+calibration subset, and the remaining $75\%$ form the test set (zero
+support/test overlap across all five folds).
+
+\paragraph{Development exclusion, filtering, and split overlap.}
+Curated development splits (\texttt{dev\_core}: $2{,}400$ trajectories;
+\texttt{dev\_tail}: $400$) are excluded from source training folds by the
+protocol adapter (\texttt{exclude\_dev\_core\_dev\_tail}) without altering
+the underlying manifests, reducing source counts ($28{,}813$ TartanDrive;
+$24{,}414$ SCAND; $20{,}535$ GoStanford; $20{,}357$ RECON; $21{,}133$ SACSoN) to
+the effective counts in Table~\ref{tab:folds}. Filtering test episodes with
+$L<0.10$\,m removes $3$ GoStanford and $177$ SACSoN episodes ($0$ elsewhere),
+leaving $61{,}731$ evaluated episodes/seed. Jaccard overlaps with earlier
+exploratory test splits range from $43.7\%$ to $56.0\%$ (e.g., $570/1{,}125$ on
+TartanDrive and $2{,}245/2{,}978$ on SCAND).
+
+\paragraph{Offline NPZ integrity and qualitative selection rules.}
+Independent CPU checks across all $45/45$ saved prediction archives
+confirmed $0$ NaN/Inf values, max anchor recomputation error $1.18\times10^{-14}$
+octaves, and exact $0.00$ parity difference against
+\texttt{primary\_results.json}. The three qualitative cases in
+Fig.~\ref{fig:qual} were selected deterministically from \texttt{style-0}
+episodes using $3$-seed mean errors (no manual cherry-picking): Case~A
+(TartanDrive, $\pm15\%$ of median length, $|e_{\mathrm{none}}|\ge\mathrm{med}$,
+$|e_{\mathrm{RAF}}|\le\mathrm{med}$, closest to stratum medians); Case~B
+(RECON, $\pm15\%$ of median length, closest simultaneously to target medians of
+$|e_{\mathrm{none}}|$, $|e_{\mathrm{RAF}}|$, $|e_{\mathrm{meta}}|$); Case~C
+(SCAND, $|e_{\mathrm{anchor}}|\le 0.15$ oct, residual harm $e_{\mathrm{RAF}}-e_{\mathrm{anchor}}$
+closest to the $75$th percentile rather than the maximum outlier).
+
+\paragraph{Compute footprint.}
+Across $45$ runs on RTX~3090 GPUs, training took a median of $18.14$\,min/run
+(range $17.29$--$25.04$\,min; $14.85$\,GPU-hours total), producing $261.0$\,MiB
+($273.7$\,MB) checkpoints. All offline mechanism, residual, qualitative,
+support-sensitivity, and matched-$5\%$ metadata analyses required $0$\,GPU-hours.
+
+% ------------------------------------------------------------------------------
+\section{Shared Predictor Architecture and Loss Details}\label{app:impl}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig_app_backbone.pdf}
+  \caption{Shared visual-language predictor ($68.42$\,M trainable parameters:
+  $66.36$\,M in DistilBERT, $2.06$\,M in projection and heads; $0$ added by
+  $\mu_r$), held identical across \texttt{none}, \texttt{RAF}, and
+  \texttt{metadata}.}
+  \label{fig:app:backbone}
+\end{figure}
+
+\paragraph{Architecture and maneuver partition.}
+Frozen DINOv2-base~\cite{oquab2024dinov2} extracts the class token and a
+$4\times4$ average-pooled patch grid ($17\times768$). After linear projection,
+LayerNorm, and learned visual token-type embeddings, these $17$ tokens are
+prepended to the instruction tokens ($\le 192$ tokens) and fused by fine-tuned
+DistilBERT~\cite{sanh2019distilbert}; the hidden state at index $17$
+(\texttt{[CLS]}) yields $h\in\mathbb{R}^{768}$ (Fig.~\ref{fig:app:backbone}).
+A shared $1{,}024$-unit linear+GELU layer feeds four heads factoring
+$P(m,j,\delta_L,T\mid I,\ell) = P(m)\,P(j\mid m)\,P(\delta_L\mid m,j)\,P(T)$.
+Maneuver $m\in\{0,\dots,5\}$ partitions unwrapped heading deterministically
+into straight ($|\Delta\psi|<0.35$\,rad, total turn $<0.8$\,rad), gentle
+left/right ($0.35\le|\Delta\psi|<1.0$\,rad), sharp left/right
+($|\Delta\psi|\ge 1.0$\,rad), and S-curve/reversal ($|\Delta\psi|<0.35$\,rad,
+total turn $\ge 0.8$\,rad). Each maneuver owns $K=2$ zero-initialised shape
+prototypes $U_{m,j}\in\mathbb{R}^{16\times3}$, $49$ log-length bins over
+$[-3,3]$ octaves (width $0.125$) per $(m,j)$, and $40$ step logits.
+
+\paragraph{Loss function and locked decoding.}
+Shape discrepancy against $(m^\star, U^\star, T^\star)$ is
+\begin{equation}\label{eq:app:shape}
+  d(U, U^\star) \;=\; \frac{1}{16}\sum_{k=1}^{16}\bigl\lVert\rho\bigl(4(u_k - u_k^\star)\bigr)\bigr\rVert_1
+  + \frac{1}{2}\,\overline{|\psi - \psi^\star|} + \frac{1}{2}\,|\psi_{16} - \psi_{16}^\star|,
+\end{equation}
+where $u_k=(x_k/L,y_k/L)$ and $\rho$ is smooth-$\ell_1$ ($\beta{=}1$). After a
+two-epoch warmup averaging shape and length losses uniformly over all $12$
+$(m,j)$ slots, epoch~$3$ onward uses $j^\star = \arg\min_{j\in\{1,2\}} d(U_{m^\star,j}, U^\star)$:
+\begin{align}\label{eq:app:loss}
+  \mathcal{L} &= \mathrm{CE}(m^\star) + 0.3\,\mathrm{CE}(j^\star)
+  + \Bigl[d\bigl(U_{m^\star,j^\star}, U^\star\bigr) + 0.05\,\overline{d(U_{\cdot,\cdot}, U^\star)}\Bigr] \nonumber\\
+  &\quad + 0.5\Bigl[\mathrm{CE}_{\mathrm{soft}}(\delta_L^\star; m^\star,j^\star) + 0.10\,\overline{\mathrm{CE}_{\mathrm{soft}}(\delta_L^\star)}\Bigr]
+  + 0.2\,\mathrm{CE}(T^\star),
+\end{align}
+where $\mathrm{CE}_{\mathrm{soft}}$ targets two-bin linear interpolation of
+$\delta_L^\star$ clamped to $[-3,3]$ octaves and overbars average over all $12$
+slots. At inference, every query uses one locked readout: $\hat m=\arg\max_m P(m)$,
+$\hat j=\arg\max_j P(j\mid\hat m)$, $\hat\delta_L$ as the linear-CDF median of
+$P(\delta_L\mid\hat m,\hat j)$, and $\hat T=\arg\max_T P(T)$, resampled to
+$T_{\mathrm{dec}}=\max(\hat T,\lceil \hat L / 2.40 \rceil, 1)$ waypoints.
+
+% ------------------------------------------------------------------------------
+\section{Unsuccessful Exploratory Directions (Prior Splits)}\label{app:neg}
+
+Prior to the main evaluation splits, several extensions were
+evaluated on earlier project partitions and failed to improve cross-robot
+extent prediction: unfreezing DINOv2 degraded validation score; increasing
+visual patch pooling from $4\times4$ to $8\times8$ or $16\times16$ yielded no
+meaningful $E_{\log}$ gain; replacing the maneuver--shape head with flow
+matching reduced trajectory quality; adding a DeepSets/FiLM support-context
+branch~\cite{zaheer2017deepsets,perez2018film} failed to beat the scalar
+anchor; and uncertainty-based residual shrinkage, per-frame completion heads,
+and zero-shot VLM stopping probes did not resolve residual over-dispersion.
+Because these probes used earlier partitions, their metrics are kept separate
+from Table~\ref{tab:primary}.
+
+% ------------------------------------------------------------------------------
+\clearpage
+\section{Extended Quantitative Tables}\label{app:tables}
+
+\input{tables/tab_app_score}
+\input{tables/tab_app_bias}
+\input{tables/tab_app_residual}

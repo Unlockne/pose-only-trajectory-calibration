@@ -1,0 +1,279 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 1 Introduction
+% ==============================================================================
+
+% \section{Introduction}\label{sec:intro}
+
+% % \begin{figure}[t]
+% %   \centering
+% %   \includegraphics[width=\textwidth]{figures/fig1_scale_teaser.pdf}
+% %   \caption{\textbf{(a)}~True-to-scale median trajectories across LCVN's five
+% %   ground platforms ($15$--$19$ steps, $3.8\times$ step-size span; TartanDrive*
+% %   is the held-out target platform from LCVN \texttt{val\_unseen}).
+% %   \textbf{(b)}~Aggregate Macro-5 symmetric log-length error $E_{\log}$
+% %   ($\downarrow$, five targets, three seeds): pose-only calibration cuts error
+% %   sharply over zero-data transfer, yet \textbf{Anchor-only} ($\mu_r + 0$)
+% %   outperforms the full factorized predictor (\textbf{RAF}).}
+% %   \label{fig:teaser}
+% % \end{figure}
+
+% % Deploying a single language-conditioned visual navigation policy across
+% % heterogeneous ground robots requires predicting physical travel distance in
+% % metres. Across the five platforms in the Language-Conditioned Visual Navigation
+% % (LCVN) benchmark~\cite{dong2026lcvn,roboworld2026track1}, median per-step
+% % displacement spans $3.8\times$ ($0.14$ to $0.52$\,m) while median segment
+% % horizons stay between $15$ and $19$ steps, shifting median trajectory length
+% % from $2.1$\,m on GoStanford to $9.3$\,m on TartanDrive (Fig.~\ref{fig:teaser}a).
+% % A predictor trained on source platforms therefore stops systematically too
+% % early or too late on unseen robots, reproducing the classic stopping failure of
+% % vision-and-language navigation~\cite{ma2019selfmonitoring,xiang2020l2stop} in
+% % metric space.
+
+% % Existing cross-embodiment navigation methods address metric scale through
+% % platform metadata, embodiment descriptors, or target fine-tuning. Speed- and
+% % step-normalised policies rescale waypoints using declared top speeds or
+% % dataset average step sizes~\cite{shah2023gnm,shah2023vint,dong2026lcvn};
+% % embodiment-tokenised generalists route platforms via action-space readout or
+% % camera-viewpoint indicator tokens~\cite{doshi2024crossformer,zhang2025navfom};
+% % and fine-tuning or meta-learning adapts parameters from labelled target
+% % demonstrations~\cite{shah2023vint,zintgraf2019fast}. Each route relies on
+% % declared specifications, multi-embodiment rig descriptors, or target task
+% % labels that are often unavailable when a robot is first deployed.
+
+% % A newly deployed ground robot does, however, produce calibrated
+% % \emph{pose-only} odometry logs without images, instructions, task labels, or
+% % hardware specifications. Crucially, a median trajectory length estimated from
+% % such logs reflects both physical step scale and the maneuver and horizon
+% % distribution of the logged segments. This motivates our central research
+% % question: \emph{how much cross-robot trajectory-extent transfer can be obtained
+% % from a small set of task-unlabelled target pose logs, and how does this benefit
+% % depend on the composition of the calibration set?}
+
+% % To answer this question under controlled conditions, we investigate
+% % \textbf{Robot-Anchor Factorization (RAF)}, a training-time factorized predictor
+% % that decomposes predicted log-length into a pose-derived median extent anchor
+% % and a learned visual-language residual, $\log_2 \hat L = \mu_r + \hat\delta_L$,
+% % with training targets centered by each source robot's anchor. Across four
+% % leave-one-robot-out (LOSO) folds and one held-out target platform (TartanDrive,
+% % LCVN \texttt{val\_unseen}), our central finding is nuanced (Fig.~\ref{fig:teaser}b):
+% % a small set of calibrated target pose trajectories provides a strong prior for
+% % cross-robot extent calibration ($1.030 \to 0.627$ octaves for RAF, beating
+% % post-hoc shifting at $0.712$ and matched-budget step-size metadata at $0.674$),
+% % \emph{yet transfer is primarily driven by the pose-derived median anchor rather
+% % than the learned residual}---zeroing $\hat\delta_L$ lowers Macro-5 error
+% % further to $0.546$ octaves on every platform---and anchor accuracy depends on
+% % how well the calibration logs represent the deployment task and horizon mix.
+
+% % This paper makes two main contributions:
+% % \begin{enumerate}
+% %   \item \textbf{Controlled evaluation of pose-only trajectory-extent
+% %   calibration.} Keeping the visual-language backbone identical across arms, we
+% %   evaluate RAF against zero-data transfer, post-hoc shifting, and step-size
+% %   metadata under both $25\%$ and matched $5\%$ calibration budgets
+% %   (Secs.~\ref{sec:method}--\ref{sec:results:transfer}).
+% %   \item \textbf{Mechanism and transfer-boundary analysis.} Through offline
+% %   counterfactual decomposition, residual diagnostics, qualitative inspection,
+% %   and support-sensitivity sweeps, we isolate why the pose anchor drives
+% %   transfer while learned residuals remain over-dispersed under embodiment
+% %   shift, and characterize when calibration succeeds or fails under support size
+% %   and task/horizon skew (Secs.~\ref{sec:results:mechanism}--\ref{sec:results:failure}).
+% % \end{enumerate}
+% % As a secondary evaluation finding, we also show that LCVN's official score
+% % can reverse rankings relative to symmetric length error because its
+% % route-fidelity multiplier penalizes overshoot without an equivalent penalty for
+% % undershoot (Sec.~\ref{sec:results:score}).
+
+% % ==============================================================================
+% % 1 Introduction — Focused research narrative
+% % ==============================================================================
+
+% \section{Introduction}\label{sec:intro}
+
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\textwidth]{figures/fig1_scale_teaser.pdf}
+%   \caption{\textbf{(a)}~Median metric trajectories across the five
+%   ground platforms in LCVN. Tick marks indicate individual waypoint
+%   steps. \textbf{(b)}~Macro-5 symmetric log-length error
+%   ($E_{\log}$) across the five platforms, averaged over three seeds;
+%   error bars indicate seed standard deviation. TartanDrive* denotes
+%   the held-out target platform from LCVN \texttt{val\_unseen}.}
+%   \label{fig:teaser}
+% \end{figure}
+
+% Language-conditioned visual navigation predicts metric waypoints from an
+% egocentric image and a natural-language instruction. When a shared policy is
+% deployed across heterogeneous ground robots, it must predict not only where
+% but also how far to travel in physical units. This is challenging
+% because similar waypoint horizons can correspond to substantially different
+% distances across platforms. In the Language-Conditioned Visual Navigation
+% (LCVN) benchmark~\cite{dong2026lcvn,roboworld2026track1}, median per-step
+% displacement ranges from $0.14$ to $0.52$\,m across five ground platforms,
+% while median segment horizons remain between $15$ and $19$ steps. Consequently,
+% median trajectory length varies from $2.1$\,m on GoStanford to $9.3$\,m on
+% TartanDrive (Fig.~\ref{fig:teaser}a). A predictor trained on some platforms
+% can therefore produce a plausible trajectory shape while substantially
+% misestimating its physical extent on another platform.
+
+% Existing cross-robot navigation methods address embodiment variation mainly
+% through explicit scale normalization or embodiment conditioning. GNM and ViNT
+% use robot-specific motion normalization for waypoint prediction, whereas
+% LCVN normalizes per-frame displacement using a dataset-level average step
+% size~\cite{shah2023gnm,shah2023vint,dong2026lcvn}. These approaches provide
+% a scale reference based on platform or dataset information. Another line of
+% work encodes embodiment differences through action-space-specific readout
+% heads or camera-viewpoint indicator tokens~\cite{doshi2024crossformer,zhang2025navfom}.
+% These methods handle heterogeneous platforms through
+% explicit embodiment representations. Together, they provide effective ways
+% to incorporate known robot-specific information, but leave a complementary
+% deployment question: can a newly encountered robot provide a useful
+% trajectory-extent reference through its own pose data, without requiring
+% target task labels or target-side parameter updates?
+
+% In settings where calibrated metric odometry is available, a target robot
+% can provide a small set of pose-only trajectories. These logs allow metric
+% path lengths to be computed without paired images, language instructions,
+% or task labels, and can be used for calibration without updating the
+% navigation predictor. However, the median trajectory length estimated from
+% these logs is not an intrinsic property of the robot alone. It reflects both
+% the platform's per-step motion scale and the maneuver and segment-horizon
+% distribution of the calibration trajectories. Consequently, a calibration
+% set dominated by particular maneuvers or trajectory horizons may produce a
+% different extent reference even for the same robot. This motivates our
+% central research question: \emph{how much cross-robot trajectory-extent
+% transfer can be obtained from a small set of task-unlabelled target pose
+% logs, and how does this benefit depend on the composition of the calibration
+% set?}
+
+% We investigate this question through Robot-Anchor Factorization (RAF), a
+% training-time formulation that combines a shared visual-language predictor
+% with a pose-derived median extent anchor. For a robot $r$, the anchor is
+% defined as
+% \begin{equation}
+%   \mu_r =
+%   \operatorname{median}_{\tau\in\mathcal{D}_r}
+%   \log_2 L(\tau),
+%   \qquad
+%   \log_2\hat{L} = \mu_r + \hat{\delta}_L,
+%   \label{eq:robot_anchor}
+% \end{equation}
+% where $L(\tau)$ denotes the metric trajectory length and
+% $\hat{\delta}_L$ is the learned relative-extent residual predicted by the
+% shared visual-language model. During training, source-robot length targets
+% are centered by their corresponding anchors,
+% $\delta_L^\star=\log_2 L^\star-\mu_r$. At inference, the anchor is
+% estimated from the target robot's pose-only calibration set and combined
+% with the predicted residual. Thus, RAF does not require target task
+% supervision or target-side gradient updates. We treat $\mu_r$ as a
+% support-derived trajectory-extent prior rather than a pure hardware scale
+% parameter.
+
+% Our evaluation across four leave-one-robot-out (LOSO) folds and one
+% held-out target platform (TartanDrive, LCVN \texttt{val\_unseen}) reveals
+% two important findings. First, RAF reduces Macro-5 symmetric log-length
+% error from $1.030$ to $0.627$ octaves, compared with $0.674$ for a
+% step-size metadata baseline using the matched $5\%$ calibration budget.
+% Second, an offline counterfactual that sets the learned residual to zero
+% achieves a lower error of $0.546$ octaves, outperforming the full RAF
+% predictor on all five platforms. Further analysis shows that the
+% pose-derived anchor accounts for most of the observed transfer improvement,
+% whereas the learned residual remains over-dispersed under embodiment shift.
+% The benefit of pose-only calibration is also conditional on the support
+% distribution: severe maneuver or horizon imbalance can shift the estimated
+% anchor and reduce extent accuracy.
+
+% This paper makes two contributions:
+% \begin{enumerate}
+%   \item \textbf{A controlled evaluation of pose-only trajectory-extent
+%   calibration.} We investigate how a small set of task-unlabelled metric
+%   pose trajectories can support cross-robot extent prediction. Using an
+%   identical visual-language backbone across experimental arms, we compare
+%   training-time factorization with zero-data transfer, post-hoc shifting,
+%   and step-size metadata under different calibration budgets
+%   (Secs.~\ref{sec:method}--\ref{sec:results:transfer}).
+
+%   \item \textbf{An analysis of the mechanism and boundaries of calibration.}
+%   We identify the relative contributions of the median extent anchor and
+%   learned residual, and characterize how calibration performance changes
+%   with support size and maneuver/horizon composition. These results reveal
+%   both the strength of pose-derived extent priors and the limitations of
+%   treating them as embodiment-independent scale estimates
+%   (Secs.~\ref{sec:results:mechanism}--\ref{sec:results:failure}).
+% \end{enumerate}
+
+
+% ==============================================================================
+% 1 Introduction
+% ==============================================================================
+
+\section{Introduction}\label{sec:intro}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_scale_teaser.pdf}
+  \caption{\textbf{(a)}~True-to-scale median trajectories across LCVN's five
+  ground platforms ($15$--$19$ steps, $3.8\times$ step-size span; TartanDrive*
+  is the held-out target platform from LCVN \texttt{val\_unseen}).
+  \textbf{(b)}~Aggregate Macro-5 symmetric log-length error $E_{\log}$
+  ($\downarrow$; five platforms, three seeds): pose-only calibration cuts error
+  sharply over zero-data transfer, while \textbf{Anchor-only} ($\mu_r + 0$)
+  achieves lower error than the full \textbf{RAF} predictor.}
+  \label{fig:teaser}
+\end{figure}
+
+Deploying a shared visual navigation policy across heterogeneous ground robots
+requires predicting not only the geometric structure of a trajectory but also
+its physical extent. A trajectory may have a plausible shape and waypoint
+sequence while representing a substantially different travel distance on
+another robot. This discrepancy arises because the metric displacement
+associated with each prediction step varies across embodiments. Consequently,
+a predictor that generalizes well in trajectory geometry may still
+systematically underestimate or overestimate travel distance when transferred
+to an unseen platform. Reliable cross-robot navigation therefore requires
+calibrating physical extent alongside geometric path shape.
+
+Existing methods account for embodiment variation through explicit robot
+specifications, predefined motion-scale references, or embodiment-dependent
+representations~\cite{shah2023gnm,shah2023vint,dong2026lcvn,doshi2024crossformer,zhang2025navfom}.
+While effective for handling known platforms, they leave open whether a
+previously unseen robot can calibrate metric trajectory extent from its own
+pose observations, without requiring target task labels or additional model
+updates.
+
+In practice, a newly deployed robot can supply calibrated metric odometry logs
+from which path lengths are directly measurable without paired images, language
+instructions, or task annotations. Such observations provide a direct source
+of target-specific metric information. However, the observed extent is not
+determined by hardware characteristics alone: it also reflects the maneuver and
+horizon mix represented in the logged segments. Consequently, the resulting
+reference may shift when the support set is dominated by particular
+trajectory types or lengths. This raises our central research question:
+\emph{to what extent can a small set of task-unlabelled target pose
+observations support cross-robot trajectory-extent prediction, and how does the
+composition of the calibration set affect its effectiveness?}
+
+We investigate this question in the setting of
+\textbf{Language-Conditioned Visual Navigation (LCVN)}~\cite{dong2026lcvn,roboworld2026track1},
+where a robot uses visual observations and natural-language instructions to
+determine both where to move and how far to travel before stopping
+(Fig.~\ref{fig:teaser}a). Specifically, we study
+\textbf{Robot-Anchor Factorization (RAF)}, which separates extent prediction
+into a robot-specific reference estimated from pose-only logs and a learned,
+instruction-conditioned residual predicted by a shared visual-language model
+(Sec.~\ref{sec:method}). This separation keeps both target-side parameters and
+task supervision untouched.
+
+Using this factorization, we first evaluate \textbf{RAF} across
+leave-one-robot-out folds and a held-out target platform, comparing pose-only
+calibration against zero-data transfer, post-hoc shifting, and step-size
+metadata under controlled support budgets
+(Secs.~\ref{sec:method}--\ref{sec:results:transfer}). We then decompose the
+learned predictions and vary calibration size and composition to isolate the
+pose-derived reference as the primary driver of transfer---outperforming the
+full predictor when learned residuals are zeroed
+(Fig.~\ref{fig:teaser}b)---and to characterize failure modes under maneuver and
+horizon skew (Secs.~\ref{sec:results:mechanism}--\ref{sec:results:failure}).
+Finally, as a secondary evaluation finding, we show that asymmetric overshoot
+penalties in open-loop benchmark scoring can invert method rankings relative to
+symmetric extent error (Sec.~\ref{sec:results:score}).

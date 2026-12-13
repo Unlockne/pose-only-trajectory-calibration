@@ -1,0 +1,27 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 7 Limitations
+% ==============================================================================
+
+\section{Limitations}\label{sec:limitations}
+
+Four boundaries constrain the generality of our findings. First, all
+evaluations are offline and open-loop across five ground platforms in LCVN;
+five embodiments remain a modest platform sample regardless of episode count,
+and closed-loop recovery, compounding error~\cite{dauner2023parting,li2024egostatus},
+and aerial or manipulation domains remain untested. Second, pose-only
+calibration assumes metric odometry calibrated in metres alongside
+representative support maneuvers and horizons: as noted in Remark~1
+(Sec.~\ref{sec:method:factor}), any systematic scale drift $\alpha$ in monocular or wheel-slip odometry transfers
+one-to-one into $\mu_r$ and $\hat L$. Third, our deterministic partitions overlap
+earlier exploratory splits ($43.7\%$--$56.0\%$ Jaccard;
+Appendix~\ref{app:repro}), making evaluation re-partitioned rather than blind,
+while TartanDrive (\texttt{val\_unseen}) trains on four source platforms
+($26{,}013$ trajectories) rather than three in LOSO folds, coupling domain shift
+with larger source data. Fourth, all runs share one frozen DINOv2-base +
+DistilBERT predictor trained without data augmentation across three seeds
+(keeping bootstrap intervals descriptive only); per-query FLOPs and inference
+latency were not re-benchmarked, and offline counterfactuals (\texttt{Post-hoc},
+\texttt{metadata@5\%}, \textbf{Anchor-only}, \texttt{Meta anchor}; marked
+\texttt{--} in Table~\ref{tab:primary}) were evaluated directly on $E_{\log}$
+and bias rather than re-scored through the official LCVN polyline evaluator.

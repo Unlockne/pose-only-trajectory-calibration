@@ -1,0 +1,184 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 5 Results
+% ==============================================================================
+
+\section{Results}\label{sec:results}
+
+Table~\ref{tab:primary} summarizes all $45$ primary training runs
+($61{,}731$ evaluated episodes/seed) alongside the equal-budget
+\texttt{metadata@5\%} comparison and zero-residual counterfactuals.
+
+\input{tables/tab_primary_results}
+
+\subsection{Does Pose-Only Calibration Improve Transfer?}\label{sec:results:transfer}
+
+Calibrating a shared predictor with $5\%$ pose-only trajectories substantially
+reduces cross-robot extent error without target task labels or model updates
+(Table~\ref{tab:primary}). Relative to zero-data transfer (\texttt{none}),
+\texttt{RAF} cuts Macro-5 $E_{\log}$ by $39.1\%$ ($1.030 \to 0.627$ octaves;
+paired contrast $-0.403\;[-0.476,-0.358]$) and likewise lowers Pooled error
+($0.957 \to 0.670$). Under the exact matched $5\%$ budget, \texttt{RAF} also
+outperforms \texttt{metadata@5\%} by $-0.047\;[-0.059,-0.037]$ octaves
+($0.627$ vs.\ $0.674$), closely tracking its margin over the full-$25\%$
+\texttt{metadata} pool ($0.670$, as $\mu_{\mathrm{meta}}$ varies by at most
+$0.057$ octaves between $5\%$ and $25\%$ support). This advantage stems from
+the horizon flexibility noted in Sec.~\ref{sec:method:factor}: $\mu_r$ absorbs
+each platform's deployment horizon directly, whereas $\mu_{\mathrm{meta}}$
+anchors horizon to source-fitted $c_{\mathrm{meta}}$.
+
+Across individual robots, gains concentrate where source-to-target scale shift
+is largest. On held-out TartanDrive (\texttt{val\_unseen}) and SCAND,
+\texttt{RAF} cuts $E_{\log}$ from $1.218$ to $0.405$ and from $1.295$ to
+$0.654$, whereas improvements are smaller on RECON and SACSoN whose median
+lengths already lie near the training distribution; among trained arms,
+\texttt{RAF} leads on four of five robots and trails \texttt{metadata} narrowly
+only on GoStanford. Next, we isolate what drives this gain.
+
+\subsection{What Actually Drives the Improvement?}\label{sec:results:mechanism}
+
+\paragraph{Training-time centering vs.\ post-hoc shifting.}
+Subtracting $\mu_r$ during training prevents the scale double-counting that
+destabilizes post-hoc shifting (Table~\ref{tab:primary}, Fig.~\ref{fig:cf}).
+Shifting unfactorized \texttt{none} at inference ($\mu_r+\hat\delta_{\mathrm{none}}$)
+leaves Macro-5 $E_{\log}$ $+0.085$ octaves worse than \texttt{RAF} ($0.712$
+vs.\ $0.627$) and degrades RECON below unshifted \texttt{none} ($0.859$ vs.\
+$0.746$). Because \texttt{none} learns source-scale visual proxies inside
+$\hat\delta_{\mathrm{none}}$, adding $\mu_r$ post hoc over-corrects platforms
+resembling differently scaled training scenes (Sec.~\ref{sec:method:factor}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig4_counterfactual.pdf}
+  \caption{Mechanism decomposition across all five platforms and Macro-5.
+  Training-time centering (\texttt{RAF}) avoids post-hoc scale double-counting
+  on RECON, yet \textbf{Anchor-only} ($\mu_r+0$, dark stars) outperforms
+  \texttt{RAF} on every platform, showing that the learned residual adds
+  $+0.081$ octaves of Macro-5 error (TartanDrive* = held-out target platform,
+  LCVN \texttt{val\_unseen}).}
+  \label{fig:cf}
+\end{figure}
+
+\paragraph{Anchor-only dominance and why learned residuals degrade accuracy.}
+Decomposing saved predictions reveals our central mechanistic result: transfer
+is driven by the pose-derived median anchor rather than the learned residual.
+Zeroing $\hat\delta_{\mathrm{RAF}}$ (\textbf{Anchor-only}, $\mu_r+0$) lowers
+Macro-5 $E_{\log}$ further to $\mathbf{0.546}$ octaves (Pooled $0.600$,
+$-47.0\%$ vs.\ \texttt{none}), beating \texttt{RAF} on all five robots (residual
+penalty $+0.081\;[+0.062,+0.101]$ octaves). Zeroing $\hat\delta_{\mathrm{meta}}$
+exhibits the same pattern, dropping error from $0.674$ to $0.564$ octaves at
+$5\%$ support ($0.670 \to 0.559$ at $25\%$)---trailing Anchor-only overall while
+edging ahead slightly on SCAND and RECON.
+
+Residual diagnostics across all $61{,}731$ episodes clarify why the learned head
+hurts aggregate accuracy (Table~\ref{tab:app:residual}). Rather than emitting
+pure noise, $\hat\delta_{\mathrm{RAF}}$ weakly tracks within-robot length
+variation ($\delta_L^\star = \log_2 L^\star - \mu_r$; pooled Pearson
+$r=+0.260$, $+0.081$ on TartanDrive to $+0.351$ on SACSoN; sign agreement
+$59.5\%$) and improves the shortest within-robot tercile by $-0.167$ octaves
+(win rate $64.4\%$). Under embodiment shift, however, 2D visual and text cues
+generalize noisily across unseen camera rigs and environments: predictions remain
+severely over-dispersed ($\mathrm{SD}(\hat\delta)=0.660$ pooled, exceeding true
+$\mathrm{SD}$ on TartanDrive), producing negative $R^2$ on every robot ($-0.035$
+to $-1.476$), penalizing common near-median episodes ($+0.302$ octaves, winning
+$21.0\%$) and the longest tercile ($+0.108$) across every maneuver
+($+0.033$--$+0.150$) and instruction style ($+0.069$--$+0.091$).
+
+\paragraph{Qualitative trajectory evidence.}
+Figure~\ref{fig:qual} grounds these regimes in metric space on three
+deterministically selected episodes (Appendix~\ref{app:repro}). On TartanDrive
+(Case~A, ground truth $9.3$\,m), \texttt{none} collapses to $2.1$\,m whereas
+pose anchoring restores extent ($9.5$\,m \texttt{RAF}, $9.3$\,m \textbf{Anchor-only}).
+On near-source RECON and SCAND (Cases~B--C, ground truth $4.0$\,m and
+$6.3$\,m), \textbf{Anchor-only} stays close ($4.1$\,m, $6.8$\,m) while noisy
+residuals overshoot ($7.8$\,m, $8.9$\,m).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig5_qualitative.pdf}
+  \caption{Qualitative trajectories selected by deterministic median/quantile
+  rules. Left: start RGB image and instruction. Right: top-down metric
+  predictions (seed~$0$) with $3$-seed mean $E_{\log}$ ($E$; \texttt{anc} =
+  \textbf{Anchor-only}). Pose calibration restores metric extent under large
+  shift (Case~A), whereas noisy residuals overshoot near-median paths
+  (Cases~B--C).}
+  \label{fig:qual}
+\end{figure}
+
+\subsection{When Does Calibration Fail?}\label{sec:results:failure}
+
+To test whether $\mu_r$ behaves as a robot-invariant scale estimator or a
+distribution-dependent extent prior (Sec.~\ref{sec:method:intuition}), we vary
+calibration budget and composition strictly inside each fold's pre-specified
+support pool without touching test trajectories (Fig.~\ref{fig:support}).
+
+\paragraph{Sample-size saturation.}
+Across $200$ random draws ($1\%$--$100\%$ of the support pool, seed $2026$;
+Fig.~\ref{fig:support}a), accuracy stabilizes rapidly once a few dozen logs are
+available: just $5\%$ of the pool ($\approx 1.25\%$ of candidates; $19$--$96$
+trajectories) brings Anchor-only ($0.549\pm0.005$) and \texttt{RAF}
+($0.639\pm0.009$) within $0.007$ octaves of the full pool, with subsampling SD
+$\le 0.004$ octaves at RAF's $5\%$-candidate operating point.
+
+\paragraph{Failure under task and horizon composition skew.}
+By contrast, subsampling the support pool by maneuver or horizon exposes a sharp
+boundary validating the trade-off from Sec.~\ref{sec:method:factor}
+(Fig.~\ref{fig:support}b). Turning-only calibration remains near the full-pool
+anchor (mean $|\Delta\mu_r|=0.093$ octaves; Anchor-only $0.552$), whereas
+straight-only logs shift $\mu_r$ by $0.418$ octaves on average (up to $-1.005$
+on RECON, where straight segments are over $2\times$ shorter than turns),
+degrading Anchor-only Macro-5 error from its full-$25\%$-pool baseline
+($0.542 \to 0.681$). Half-horizon splits ($T \le \operatorname{med}(T)$ vs.\
+$T > \operatorname{med}(T)$) likewise shift $\mu_r$ by $0.454$ and $0.473$
+octaves (Anchor-only $0.648$ and $0.670$). Under the exact same skews, step-rate
+$\mu_{\mathrm{meta}}$ moves far less ($|\Delta\mu_{\mathrm{meta}}|=0.088$--$0.115$;
+meta-anchor $0.554$--$0.606$). Thus, $\mu_r$ beats step-rate calibration when
+support logs match deployment task and horizon mix, but fails under skewed
+composition.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_support_stability.pdf}
+  \caption{\textbf{(a)}~Support-budget sensitivity ($200$ draws from the support
+  pool, $5$--$95\%$ bands): calibration saturates by $5\%$--$20\%$ of
+  the pool ($1.25\%$--$5\%$ of candidates). \textbf{(b)}~Anchor shift
+  $|\Delta\mu|$ (and resulting Macro-5 $E_{\log}$) under maneuver or horizon
+  skew: pose length $\mu_r$ degrades sharply under straight-only or
+  half-horizon calibration, whereas step-rate $\mu_{\mathrm{meta}}$ remains
+  substantially more invariant.}
+  \label{fig:support}
+\end{figure}
+
+\subsection{Does the Official Benchmark Score Reflect Metric Extent Accuracy?}\label{sec:results:score}
+
+As a secondary evaluation finding, LCVN's official composite score inverts method
+rankings relative to symmetric $E_{\log}$ on the exact same checkpoints
+(Table~\ref{tab:primary}, last column; full per-platform breakdowns in Appendix
+Tables~\ref{tab:app:score}--\ref{tab:app:bias}). Although \texttt{RAF} raises
+Macro-5 score over \texttt{none} ($26.8 \to 33.6$), \texttt{metadata} ranks
+highest overall ($35.1$) and uncalibrated \texttt{none} wins SACSoN ($32.7$ vs.\
+$29.1$ for \texttt{RAF}).
+
+Figure~\ref{fig:metrics} traces this ranking inversion to a two-part
+asymmetry. First, \texttt{metadata}'s source-fitted horizon constant
+$c_{\mathrm{meta}}$ systematically underpredicts length on longer-horizon robots
+(TartanDrive, SCAND) and RECON (signed bias $-0.218$ to $-0.396$ octaves),
+while \texttt{none} heavily underpredicts SACSoN ($-0.570$ octaves). Second,
+because FRF's excess-travel multiplier $\min(1,2^{-e})$ stays flat at $1.0$
+for all undershoot ($e \le 0$) while penalising overshoot ($e > 0$) alongside a
+straight-path Fr\'echet cliff at $2\times$ length (Fig.~\ref{fig:metrics}a),
+negatively biased models suppress $>2\times$ overshoot rates and receive higher
+official scores despite worse symmetric $E_{\log}$ and ATE (Fig.~\ref{fig:metrics}b),
+motivating separate evaluation of extent accuracy and asymmetric utility in
+Section~\ref{sec:discussion}.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_metrics.pdf}
+  \caption{Secondary evaluation finding. \textbf{(a)}~Top: analytical LCVN FRF
+  excess-travel multiplier $\min(1, 2^{-e})$ showing asymmetric penalties for
+  equal symmetric errors ($0.5\times$ vs.\ $2.0\times$). Bottom: empirical mean
+  signed bias on the same axis. \textbf{(b)}~Symmetric $E_{\log}$ (right =
+  better) vs.\ official score (up = better), highlighting the SACSoN inversion.}
+  \label{fig:metrics}
+\end{figure}

@@ -1,0 +1,54 @@
+{
+ "protocol_id": "rcmg_final_redesign_v1",
+ "seed": 42,
+ "name": "Four-fold Leave-One-Robot-Out evaluation with one external target evaluation",
+ "targets": [
+  {
+   "fold": "fold1_tartandrive",
+   "target": "TartanDrive",
+   "designation": "external_target"
+  },
+  {
+   "fold": "fold2_scand",
+   "target": "SCAND",
+   "designation": "loso_fold"
+  },
+  {
+   "fold": "fold3_stanford",
+   "target": "GoStanford",
+   "designation": "loso_fold"
+  },
+  {
+   "fold": "fold4_recon",
+   "target": "RECON",
+   "designation": "loso_fold"
+  },
+  {
+   "fold": "fold5_sacson",
+   "target": "SACSoN",
+   "designation": "loso_fold"
+  }
+ ],
+ "support_rule": "n_support = floor(0.25*N); first n_support in hash order",
+ "rcmg_rule": "n_rcmg = floor(0.05*N); first n_rcmg of the support pool",
+ "metadata_rule": "whole support pool",
+ "arms": [
+  "none",
+  "rcmg",
+  "metadata"
+ ],
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "epochs": 12,
+ "axes": {
+  "primary": "Macro-5 symmetric log-length error",
+  "secondary": [
+   "Pooled E_log",
+   "official LCVN score"
+  ]
+ },
+ "units": "metres for poses and lengths; anchor = median log2 L"
+}

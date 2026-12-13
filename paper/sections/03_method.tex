@@ -1,0 +1,144 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 3 Method
+% ==============================================================================
+
+\section{Method}\label{sec:method}
+
+Every experimental arm shares an identical visual-language predictor and
+training budget (Fig.~\ref{fig:arch}), isolating how metric extent is
+calibrated. We organize the formulation into three parts: factoring
+trajectories into geometry and length (Sec.~\ref{sec:method:intuition}),
+centering anchors across all six experimental arms (Sec.~\ref{sec:method:factor}),
+and decoding waypoints through four factorized heads (Sec.~\ref{sec:method:predictor}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_raf_method.pdf}
+  \caption{Conceptual overview of \textbf{Robot-Anchor Factorization (RAF)}.
+  A parameter-free median extent anchor $\mu_r$ estimated from pose-only logs
+  centers source regression targets during training and rescales residual
+  predictions at inference, avoiding the scale double-counting of post-hoc
+  shifting. Zeroing the learned residual ($\hat\delta_L = 0$) yields the
+  \textbf{Anchor-only} counterfactual. Detailed backbone components appear in
+  Appendix~\ref{app:impl}.}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Trajectory Factorization and Pose-Only Support}\label{sec:method:intuition}
+
+Given a start RGB image $I$ and instruction $\ell$, the policy predicts $T$
+planar waypoints in the robot's start frame (metres and
+radians)~\cite{roboworld2026track1}. Each trajectory $\tau$ is factored into a
+scale-invariant shape $U \in \mathbb{R}^{16\times3}$, metric length $L$, and
+step count $T$:
+\begin{equation}\label{eq:repr}
+\begin{aligned}
+  \text{Factorization:}\quad & \tau \equiv \bigl(U,\,L,\,T\bigr), \quad
+  s_k = \tfrac{k}{16}L, \quad T \in \{1,\dots,40\}, \\
+  \text{Components:}\quad & U = \Bigl[\tfrac{x(s_k)}{L},\,\tfrac{y(s_k)}{L},\,\psi(s_k)\Bigr]_{k=1}^{16}, \quad
+  L = \sum_{t=1}^{T}\lVert\mathbf{p}_t-\mathbf{p}_{t-1}\rVert_2,
+\end{aligned}
+\end{equation}
+where $\mathbf{p}_t=(x_t,y_t)$ ($\mathbf{p}_0=(0,0)$) and $L$ is clamped at
+$10^{-3}$\,m inside $\log_2$. Uniform spatial scaling multiplies $L$ while
+leaving $(U,T)$ invariant.
+
+On an unseen robot $r$, \emph{pose-only calibration} assumes a small support set
+$\mathcal{D}_r=\{\tau_i\}_{i=1}^{n_r}$ of metric odometry logs carrying only
+$L(\tau)$---without images, instructions, task labels, hardware specs, or target
+updates. Two caveats govern this assumption:
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
+  \item \textbf{Not zero-data transfer:} calibrated metric odometry on target
+  logs is required to measure $L(\tau)$.
+  \item \textbf{Joint platform-and-task extent prior:} since $L(\tau)$ equals
+  step displacement times segment horizon, $\mathcal{D}_r$ reflects both hardware
+  motion scale and calibration-set task/horizon mix (Sec.~\ref{sec:results:failure}).
+\end{itemize}
+
+\subsection{Robot-Anchor Factorization: Training vs.\ Inference}\label{sec:method:factor}
+
+RAF splits metric log-length into a scalar anchor $\mu_r$ and residual
+$\hat\delta_L = f_\theta(I,\ell)$, whereas \texttt{metadata} substitutes a
+step-size anchor $\mu_{\mathrm{meta}}(r)$:
+\begin{equation}\label{eq:factor}
+\begin{aligned}
+  \text{\texttt{RAF}:}\;\; & \log_2 \hat L = \mu_r + \hat\delta_L, &
+  \mu_r &= \operatorname{median}_{\tau\in\mathcal{D}_r}\log_2 L(\tau), \\
+  \text{\texttt{metadata}:}\;\; & \log_2 \hat L = \mu_{\mathrm{meta}}(r) + \hat\delta_{\mathrm{meta}}, &
+  \mu_{\mathrm{meta}}(r) &= \log_2 \bar{s}_r + c_{\mathrm{meta}}, \;\;
+  \bar{s}_r = \tfrac{\sum L_i}{\sum T_i},
+\end{aligned}
+\end{equation}
+where $c_{\mathrm{meta}} = \operatorname{median}_i(\log_2\max(L_i,10^{-3}) - \log_2 \bar{s}_{r(i)})$
+is fitted strictly on source robots. Working in base-$2$ octaves ($\pm 1$ octave
+$= 2\times$/$0.5\times$) yields two structural properties:
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}\setlength{\topsep}{3pt}
+  \item \textbf{Bayes optimality under $E_{\log}$:} under symmetric $\ell_1$
+  error $|\log_2\hat L - \log_2 L|$, the median $\mu_r$ is both outlier-resistant
+  and the Bayes-optimal constant estimator for $\mathcal{D}_r$.
+  \item \textbf{Horizon vs.\ composition trade-off:} because
+  $\log_2 L = \log_2(L/T) + \log_2 T$, $\mu_r$ adapts to target horizon shifts
+  (avoiding source offset $c_{\mathrm{meta}}$) when $\mathcal{D}_r$ is
+  representative, whereas $\mu_{\mathrm{meta}}(r)$ resists composition skew in
+  $\mathcal{D}_r$ at the cost of fixing horizon offset to $c_{\mathrm{meta}}$
+  (Secs.~\ref{sec:results:failure}--\ref{sec:results:score}).
+\end{itemize}
+
+\paragraph{Training-time centering vs.\ baselines and counterfactuals.}
+During training, RAF computes $\mu_r$ per source robot so target data never
+enters training. Unfactorized \texttt{none} centers at global source median
+$\mu_{\mathrm{glob}}$, letting visual scale proxies (e.g., camera height or
+indoor/outdoor appearance) leak into $\hat\delta_{\mathrm{none}}$ so post-hoc
+shifting ($\mu_r+\hat\delta_{\mathrm{none}}$) double-counts scale on visually
+similar targets. Zeroing residuals gives \textbf{Anchor-only} and
+\texttt{Meta anchor} (all arms use zero target updates):
+\begin{center}
+\vspace{-4pt}
+\scriptsize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Variant & Target input $\mathcal{D}_r$ & Training target $\delta_L^\star$ & Inference $\log_2\hat L$ \\
+\midrule
+\texttt{none} & None ($0\%$) & $\log_2 L^\star - \mu_{\mathrm{glob}}$ & $\mu_{\mathrm{glob}} + \hat\delta_{\mathrm{none}}$ \\
+Post-hoc shift & Pose logs ($5\%$) & $\log_2 L^\star - \mu_{\mathrm{glob}}$ & $\mu_r + \hat\delta_{\mathrm{none}}$ \\
+\texttt{RAF} & Pose logs ($5\%$) & $\log_2 L^\star - \mu_{r(\text{src})}$ & $\mu_r + \hat\delta_L$ \\
+\textbf{Anchor-only} & Pose logs ($5\%$) & \emph{Counterfactual} ($\hat\delta_L{:=}0$) & $\mu_r$ \\
+\texttt{metadata} ($25\%$ / $@5\%$) & Mean step $\bar s_r$ & $\log_2 L^\star - \mu_{\mathrm{meta}}(r_{\text{src}})$ & $\mu_{\mathrm{meta}}(r) + \hat\delta_{\mathrm{meta}}$ \\
+\texttt{Meta anchor} ($5\%$) & Mean step $\bar s_r$ & \emph{Counterfactual} ($\hat\delta_{\mathrm{meta}}{:=}0$) & $\mu_{\mathrm{meta}}(r)$ \\
+\bottomrule
+\end{tabular}
+\vspace{-4pt}
+\end{center}
+
+\paragraph{Remark 1 (algebraic scale equivariance).}\label{rem:equiv}
+Rescaling coordinates in $\mathcal{D}_r$ by $\alpha>0$ shifts $\mu_r$ by
+$+\log_2\alpha$ and scales $\hat L$ by $\alpha$ while leaving
+$(\hat\delta_L, \hat U, \hat T)$ fixed (up to $T_{\mathrm{dec}}$ in Eq.~\ref{eq:heads}).
+Because post-hoc shifting and Anchor-only share this identity, scale
+equivariance is a parameterisation property, not causal evidence of transfer.
+
+\subsection{Shared Visual-Language Predictor and Decoding}\label{sec:method:predictor}
+
+All arms share one predictor ($68.42$\,M trainable params; $0$ added by $\mu_r$):
+frozen DINOv2-base~\cite{oquab2024dinov2} ($17\times768$ tokens) and fine-tuned
+DistilBERT~\cite{sanh2019distilbert} feed a $1{,}024$-unit GELU layer driving
+four factorized heads and a locked decoding readout:
+\begin{equation}\label{eq:heads}
+\begin{aligned}
+  \text{Heads:}\quad & P(m,j,\delta_L,T\mid I,\ell) = P(m)\,P(j\mid m)\,P(\delta_L\mid m,j)\,P(T), \\
+  \text{Decoding:}\quad & \hat L = 2^{\mu_r+\hat\delta_L}, \qquad
+  T_{\mathrm{dec}} = \max\!\bigl(\hat T,\,\lceil \hat L / 2.40\,\text{m}\rceil,\, 1\bigr).
+\end{aligned}
+\end{equation}
+Here $m\in\{0,\dots,5\}$ classifies maneuvers, $j\in\{1,2\}$ selects shape
+prototypes per maneuver, $T$ predicts $40$ step logits, and $P(\delta_L\mid m,j)$
+places $49$ bins over $[-3,3]$ octaves (soft-bin cross-entropy). Separating
+$(m,j)$ from $\delta_L$ lets extent errors be diagnosed across maneuvers without
+distorting normalized shape $\hat U_{\hat m,\hat j}$. Consistent with
+symmetric $\ell_1$ evaluation ($E_{\log}$), inference reads argmax
+$(\hat m,\hat j,\hat T)$ and the linear-CDF median $\hat\delta_L$ of
+$P(\delta_L\mid\hat m,\hat j)$, scaling $\hat U_{\hat m,\hat j}$ by $\hat L$
+over $T_{\mathrm{dec}}$ waypoints under LCVN's $2.40$\,m step clamp (full
+schematic and loss weights in Appendix~\ref{app:impl}).

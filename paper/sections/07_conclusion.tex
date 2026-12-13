@@ -1,0 +1,22 @@
+% !TEX root = ../main.tex
+% ==============================================================================
+% 8 Conclusion
+% ==============================================================================
+
+\section{Conclusion}\label{sec:conclusion}
+
+We investigated how much cross-robot trajectory-extent transfer can be obtained
+from a small set of calibrated, task-unlabelled target pose logs and how that
+benefit depends on calibration-set composition. Across LCVN's five ground
+platforms, training-time Robot-Anchor Factorization (RAF) substantially reduces
+symmetric length error over zero-data transfer, post-hoc shifting, and
+matched-budget step-size metadata. Yet mechanism and boundary analyses sharpen
+the scientific conclusion: transfer is driven primarily by the pose-derived
+median extent anchor---which outperforms the full factorized predictor on every
+platform when residuals are zeroed---while its advantage over step-rate
+calibration depends on calibration logs matching the deployment task and
+horizon mix. Together with our secondary finding that LCVN's one-sided
+overshoot penalty can invert official score rankings, these results characterize
+pose-only extent anchors as a strong, well-bounded calibration prior within
+ground navigation and point directly to calibrated within-robot residual
+prediction and decoupled risk-aware decoding as open challenges.

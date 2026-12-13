@@ -1,0 +1,8 @@
+# Verified environment dependencies.
+# Install PyTorch first from the matching CUDA index, then this file:
+#   pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121
+#   pip install -r requirements.txt
+numpy==2.2.6
+transformers==4.46.3
+Pillow>=10.0,<12.0
+matplotlib>=3.8
