@@ -133,7 +133,20 @@ RCMG_RUNS_DIR=runs RCMG_PROTO_DIR=configs/splits RCMG_LCVN_DIR=data/lcvn \
     python paper/scripts/run_diagnostics.py > diagnostic_results.json
 ```
 
-For academic grading or audit inquiries, compressed archives of the trained checkpoints and per-episode prediction `.npz` arrays are available from the authors upon request, subject to the LCVN dataset licence.
+For academic grading or research evaluation, all `45` trained model checkpoints (`checkpoints/<target>/<arm>/seed_<seed>/final_epoch_12.pt` + `config.json`, `12.32 GB`), provenance manifests (`manifests/`), and per-episode prediction archives (`predictions/*.npz`, `203.5 MB`) are hosted on a **manually gated Hugging Face Hub repository**:
+
+- **Hugging Face Weights & Predictions:** `https://huggingface.co/unlockishere/pose-only-trajectory-calibration` (requires submitting the access request form for manual approval, respecting the LCVN dataset licence)
+
+Once your access request is approved and you authenticate with `huggingface-cli login` (or `hf auth login`):
+
+```bash
+# Download lightweight prediction archives only (203.5 MB) to run offline diagnostics:
+huggingface-cli download unlockishere/pose-only-trajectory-calibration \
+  --include "predictions/*" --local-dir runs/experiment
+
+# Or download all 45 checkpoints, manifests, and predictions (~12.5 GB):
+huggingface-cli download unlockishere/pose-only-trajectory-calibration --local-dir runs/experiment
+```
 
 ---
 
